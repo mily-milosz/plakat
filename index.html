@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plakat – plakaty z Twoich tras</title>
+  <meta name="description" content="Zamień trasę z GPX, TCX, KML lub FIT w plakat gotowy do druku: mapa, tytuł, statystyki i profil wysokości.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d1a16'/%3E%3Cpath d='M7 23c4-1 3-7 7-8s3-6 9-7' fill='none' stroke='%23d8432a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="panel" aria-label="Ustawienia plakatu">
+      <header class="brand">
+        <h1>Plakat</h1>
+        <p>Twoja trasa na ścianie. Wgraj ślad GPS, dobierz styl i pobierz plik do druku.</p>
+      </header>
+
+      <div class="sections">
+        <section>
+          <h2>Trasa</h2>
+          <label class="drop" id="drop">
+            <input type="file" id="files" multiple accept=".gpx,.tcx,.kml,.fit,.gz,application/gpx+xml">
+            <strong>Wybierz pliki</strong> albo upuść je tutaj
+            <span>GPX, TCX, KML lub FIT · kilka plików = kilka etapów</span>
+          </label>
+          <ul class="tracks" id="tracks"></ul>
+          <p class="note" id="file-status" role="status"></p>
+        </section>
+
+        <section>
+          <h2>Format</h2>
+          <div class="field">
+            <label for="format">Rozmiar</label>
+            <select id="format"></select>
+          </div>
+          <div class="field">
+            <span class="label" id="orientation-label">Orientacja</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="orientation-label" data-key="orientation">
+              <button type="button" role="radio" data-value="portrait">Pion</button>
+              <button type="button" role="radio" data-value="landscape">Poziom</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="layout-label">Układ</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="layout-label" data-key="layout" id="layout"></div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Styl</h2>
+          <div class="field">
+            <span class="label" id="theme-label">Motyw</span>
+            <div class="swatches" role="radiogroup" aria-labelledby="theme-label" id="themes"></div>
+          </div>
+          <div class="field">
+            <span class="label" id="type-label">Krój pisma</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="type-label" data-key="type" id="type"></div>
+          </div>
+          <div class="field row">
+            <label for="route-color">Kolor trasy</label>
+            <div class="color">
+              <input type="color" id="route-color">
+              <button type="button" class="link" id="route-color-reset" hidden>z motywu</button>
+            </div>
+          </div>
+          <div class="field row">
+            <label for="route-width">Grubość trasy</label>
+            <input type="range" id="route-width" min="1.5" max="8" step="0.1">
+          </div>
+        </section>
+
+        <section>
+          <h2>Mapa</h2>
+          <label class="check"><input type="checkbox" data-key="basemap"> Podkład mapy</label>
+          <label class="check"><input type="checkbox" data-key="labels"> Nazwy miejsc</label>
+          <label class="check"><input type="checkbox" data-key="relief"> Rzeźba terenu</label>
+          <label class="check"><input type="checkbox" data-key="markers"> Znaczniki startu i mety</label>
+          <button type="button" class="btn" id="fit">Dopasuj kadr do trasy</button>
+          <p class="note">Mapę na plakacie możesz przesuwać i przybliżać – kadr trafi do pliku dokładnie tak, jak go widzisz.</p>
+        </section>
+
+        <section>
+          <h2>Teksty</h2>
+          <div class="field">
+            <label for="title">Tytuł</label>
+            <input type="text" id="title" data-text="title" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="subtitle">Podtytuł</label>
+            <input type="text" id="subtitle" data-text="subtitle" autocomplete="off">
+          </div>
+          <label class="check"><input type="checkbox" data-key="showStats"> Statystyki</label>
+          <div class="stats" id="stats"></div>
+          <label class="check"><input type="checkbox" data-key="showProfile"> Profil wysokości</label>
+          <button type="button" class="btn" id="reset-texts">Przywróć dane z trasy</button>
+        </section>
+      </div>
+
+      <footer class="export">
+        <div class="field row">
+          <label for="dpi">Jakość</label>
+          <select id="dpi">
+            <option value="150">150 DPI · podgląd</option>
+            <option value="200">200 DPI · dobry druk</option>
+            <option value="300">300 DPI · najlepszy druk</option>
+          </select>
+        </div>
+        <p class="note" id="export-size"></p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="export-png">Pobierz PNG</button>
+          <button type="button" class="btn" id="export-pdf">Pobierz PDF</button>
+        </div>
+        <p class="note" id="export-status" role="status"></p>
+      </footer>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="poster-frame" id="frame">
+        <div class="poster" id="poster">
+          <div id="map"></div>
+          <canvas id="overlay"></canvas>
+        </div>
+      </div>
+      <p class="credit">Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · rzeźba: Terrain Tiles</p>
+    </main>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
