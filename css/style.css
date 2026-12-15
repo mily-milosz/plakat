@@ -242,6 +242,10 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .link:hover { color: var(--text); }
 
 .check { display: flex; align-items: center; gap: 9px; min-height: 30px; cursor: pointer; }
+.sub { margin: 4px 0 6px 25px; }
+.sub.off { display: none; }
+.sub .field { margin-bottom: 4px; }
+.sub .note { margin: 4px 0 10px; }
 .check.disabled { color: var(--muted); opacity: 0.6; cursor: default; }
 
 .btn {

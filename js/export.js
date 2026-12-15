@@ -31,15 +31,16 @@ function renderMap({ style, view, W, H, ratio, onProgress }) {
     const timer = setTimeout(() => {
       cleanup();
       reject(new Error('Mapa nie wczytała się na czas – sprawdź połączenie i spróbuj ponownie.'));
-    }, 120000);
+    }, 240000);
     try {
       map = new maplibregl.Map({
         container: holder,
         style,
         center: view.center,
         zoom: view.zoom,
-        bearing: 0,
-        pitch: 0,
+        bearing: view.bearing || 0,
+        pitch: view.pitch || 0,
+        maxPitch: 85,
         interactive: false,
         attributionControl: false,
         fadeDuration: 0,
@@ -53,6 +54,12 @@ function renderMap({ style, view, W, H, ratio, onProgress }) {
       return;
     }
     map.on('data', () => onProgress?.());
+    // Widok 3D: warstwy są najpierw rysowane do tekstur kładzionych na teren. Domyślna tekstura
+    // (1024 px na kafel) wystarcza na ekran, ale w druku byłaby miękka – stąd większa.
+    map.once('styledata', () => {
+      const rtt = map.terrain && map.painter?.renderToTexture;
+      if (rtt && ratio > 2.2) rtt.rttSize = Math.min(limit, rtt.rttSize * 2);
+    });
     map.once('idle', () => {
       // Jeszcze jedna klatka, żeby etykiety na pewno były rozmieszczone po wczytaniu ostatnich kafli.
       map.once('idle', () => {

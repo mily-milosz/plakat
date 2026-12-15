@@ -103,9 +103,9 @@ function roadLayers(t) {
   return layers;
 }
 
-function labelLayers(t) {
+function labelLayers(t, area) {
   const halo = { 'text-halo-color': t.land, 'text-halo-width': 1.4, 'text-halo-blur': 0.4 };
-  return [
+  const layers = [
     {
       id: 'label-water', type: 'symbol', source: 'omt', 'source-layer': 'water_name',
       filter: ['==', ['geometry-type'], 'Point'],
@@ -147,6 +147,9 @@ function labelLayers(t) {
       paint: { 'text-color': t.label, ...halo },
     },
   ];
+  // W widoku 3D kamera sięga po horyzont – nazwy zostają tylko w okolicy trasy.
+  if (area) for (const layer of layers) layer.filter = ['all', layer.filter, ['within', area]];
+  return layers;
 }
 
 /**
@@ -184,7 +187,8 @@ export function buildStyle(theme, opts) {
       layers.push({
         id: 'relief', type: 'hillshade', source: 'dem',
         paint: {
-          'hillshade-exaggeration': t.dark ? 0.42 : 0.26,
+          // W widoku 3D cieniowanie niesie cały efekt głębi, więc jest mocniejsze.
+          'hillshade-exaggeration': (t.dark ? 0.42 : 0.26) + (opts.view3d ? 0.14 : 0),
           'hillshade-shadow-color': t.dark ? '#000000' : t.label,
           'hillshade-highlight-color': t.dark ? t.road : '#ffffff',
           'hillshade-accent-color': t.dark ? '#000000' : t.label,
@@ -199,10 +203,10 @@ export function buildStyle(theme, opts) {
         paint: { 'line-color': t.water, 'line-width': width([[8, 0.5], [12, 1.2], [16, 4]]) },
       },
       { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', filter: notTunnel, paint: { 'fill-color': t.water } },
-      {
+      ...(opts.view3d ? [] : [{
         id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 13,
         paint: { 'fill-color': t.building, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] },
-      },
+      }]),
       ...roadLayers(t),
       {
         id: 'border', type: 'line', source: 'omt', 'source-layer': 'boundary',
@@ -225,8 +229,21 @@ export function buildStyle(theme, opts) {
     },
   );
 
+  if (opts.basemap && opts.view3d) {
+    // Bryły budynków – po trasie, żeby wszystkie warstwy „kładzione" na teren tworzyły jedną teksturę.
+    layers.push({
+      id: 'building-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
+      paint: {
+        'fill-extrusion-color': t.building,
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 0.92],
+      },
+    });
+  }
+
   if (opts.basemap && opts.labels) {
-    layers.push(...labelLayers(t));
+    layers.push(...labelLayers(t, opts.view3d ? opts.labelArea : null));
   }
 
   if (opts.markers) {
@@ -247,5 +264,16 @@ export function buildStyle(theme, opts) {
     );
   }
 
-  return { version: 8, glyphs: GLYPHS, sources, layers };
+  const style = { version: 8, glyphs: GLYPHS, sources, layers };
+  if (opts.view3d) {
+    // Osobne źródło wysokości dla siatki terenu (to samo co dla cieniowania pogarsza jakość obu).
+    sources.dem3d = { type: 'raster-dem', tiles: [TERRAIN], tileSize: 256, maxzoom: 13, encoding: 'terrarium' };
+    style.terrain = { source: 'dem3d', exaggeration: opts.exaggeration };
+    // Daleki plan i niebo rozpływają się w kolorze papieru.
+    style.sky = {
+      'sky-color': t.paper, 'horizon-color': t.paper, 'fog-color': t.paper,
+      'sky-horizon-blend': 1, 'horizon-fog-blend': 1, 'fog-ground-blend': 0.55, 'atmosphere-blend': 0,
+    };
+  }
+  return style;
 }

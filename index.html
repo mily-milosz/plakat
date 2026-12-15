@@ -78,6 +78,22 @@
           <label class="check"><input type="checkbox" data-key="labels"> Nazwy miejsc</label>
           <label class="check"><input type="checkbox" data-key="relief"> Rzeźba terenu</label>
           <label class="check"><input type="checkbox" data-key="markers"> Znaczniki startu i mety</label>
+          <label class="check"><input type="checkbox" data-key="view3d"> Widok 3D</label>
+          <div class="sub" id="view3d-controls">
+            <div class="field row">
+              <label for="pitch">Nachylenie</label>
+              <input type="range" id="pitch" min="0" max="78" step="1">
+            </div>
+            <div class="field row">
+              <label for="bearing">Obrót</label>
+              <input type="range" id="bearing" min="-180" max="180" step="1">
+            </div>
+            <div class="field row">
+              <label for="exaggeration">Wypiętrzenie</label>
+              <input type="range" id="exaggeration" min="1" max="3" step="0.1">
+            </div>
+            <p class="note">Kamerę obrócisz też na plakacie: prawym przyciskiem myszy albo z Ctrl, a na ekranie dotykowym dwoma palcami.</p>
+          </div>
           <button type="button" class="btn" id="fit">Dopasuj kadr do trasy</button>
           <p class="note">Mapę na plakacie możesz przesuwać i przybliżać – kadr trafi do pliku dokładnie tak, jak go widzisz.</p>
         </section>

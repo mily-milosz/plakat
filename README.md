@@ -14,9 +14,14 @@ i pobierasz plik gotowy do druku – z mapą, tytułem, statystykami i profilem 
 - **Styl**: siedem motywów kolorystycznych, cztery kroje pisma, własny kolor i grubość trasy.
 - **Mapa**: podkład z dróg, wód i lasów, nazwy miejsc (po polsku, gdy istnieją), cieniowana rzeźba
   terenu, znaczniki startu i mety. Mapę można przesuwać i przybliżać bezpośrednio na plakacie.
+- **Widok 3D**: pochylona i obrócona kamera nad wypiętrzonym terenem, z trasą ułożoną na zboczach;
+  w miastach przy dużym zbliżeniu pojawiają się bryły budynków. Nachylenie, obrót i wypiętrzenie
+  ustawia się suwakami albo bezpośrednio na mapie.
 - **Teksty**: tytuł, podtytuł i cztery statystyki uzupełniają się z danych trasy (dystans,
   przewyższenie, czas ruchu, średnia prędkość lub tempo), a każde pole da się nadpisać.
 - **Eksport**: PNG albo jednostronicowy PDF w dokładnym formacie papieru, 150–300 DPI.
+
+![Widok 3D: góry i miasto](docs/widok-3d.png)
 
 Wszystko dzieje się w przeglądarce – pliki tras nie są nigdzie wysyłane. Z sieci pobierane są
 wyłącznie kafelki mapy.

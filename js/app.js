@@ -14,11 +14,12 @@ const state = {
   format: 'a3', orientation: 'portrait', layout: 'classic',
   theme: 'papier', type: 'grotesk', routeColor: null, routeWidth: 3.4,
   basemap: true, labels: true, relief: true, markers: true,
+  view3d: false, pitch: 55, bearing: 0, exaggeration: 1.6,
   showStats: true, showProfile: true, dpi: 300,
   title: '', subtitle: '',
   stats: [{ label: '', value: '' }, { label: '', value: '' }, { label: '', value: '' }, { label: '', value: '' }],
 };
-const SAVED_KEYS = ['format', 'orientation', 'layout', 'theme', 'type', 'routeColor', 'routeWidth', 'basemap', 'labels', 'relief', 'markers', 'showStats', 'showProfile', 'dpi'];
+const SAVED_KEYS = ['format', 'orientation', 'layout', 'theme', 'type', 'routeColor', 'routeWidth', 'basemap', 'labels', 'relief', 'markers', 'view3d', 'pitch', 'bearing', 'exaggeration', 'showStats', 'showProfile', 'dpi'];
 
 let tracks = []; // [{ name, points, sample? }]
 let stats = null;
@@ -49,10 +50,20 @@ const colors = () => {
   return { ...t, route: state.routeColor || t.route };
 };
 const profile = () => (stats && stats.profile.length ? { points: stats.profile, breaks: stats.breaks } : null);
+// Okolica trasy: jej prostokąt powiększony z każdej strony o 60% dłuższego boku.
+function routeArea() {
+  if (!tracks.length) return null;
+  const [[w, s], [e, n]] = bounds(tracks);
+  const m = Math.max(e - w, n - s, 0.05) * 0.6;
+  const box = [Math.max(-180, w - m * 1.5), Math.max(-85, s - m), Math.min(180, e + m * 1.5), Math.min(85, n + m)];
+  return { type: 'Polygon', coordinates: [[[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]], [box[0], box[1]]]] };
+}
 const mapStyle = () =>
   buildStyle(themeById(state.theme), {
+    labelArea: state.view3d ? routeArea() : null,
     geojson, routeColor: state.routeColor, routeWidth: state.routeWidth,
     basemap: state.basemap, labels: state.labels, relief: state.relief, markers: state.markers,
+    view3d: state.view3d, exaggeration: state.exaggeration,
   });
 
 // ---------- teksty wyliczane z trasy ----------
@@ -180,7 +191,65 @@ function fitRoute() {
     map.jumpTo({ center: [19.4, 52.1], zoom: 5.2 });
     return;
   }
-  map.fitBounds(bounds(tracks), { padding: layout.pad, duration: 0, maxZoom: 16 });
+  const tilted = state.view3d;
+  map.fitBounds(bounds(tracks), {
+    padding: layout.pad, duration: 0, maxZoom: 16,
+    bearing: tilted ? state.bearing : 0, pitch: tilted ? state.pitch : 0,
+  });
+  if (tilted) fitTilted();
+}
+
+// `fitBounds` liczy kadr jak dla mapy płaskiej. Po pochyleniu kamery trasa wychodzi za mała
+// i za nisko, więc poprawiamy: mierzymy jej obrys na ekranie i dosuwamy go do okna mapy.
+function fitTilted() {
+  const { W, H, pad } = layout;
+  const target = { x: pad.left, y: pad.top, w: W - pad.left - pad.right, h: H - pad.top - pad.bottom };
+  const sample = [];
+  for (const t of tracks) {
+    const step = Math.max(1, Math.floor(t.points.length / 200));
+    for (let i = 0; i < t.points.length; i += step) sample.push([t.points[i].lon, t.points[i].lat]);
+  }
+  const box = () => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of sample) {
+      const s = map.project(p);
+      if (s.x < x0) x0 = s.x;
+      if (s.x > x1) x1 = s.x;
+      if (s.y < y0) y0 = s.y;
+      if (s.y > y1) y1 = s.y;
+    }
+    return { w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  };
+  for (let i = 0; i < 4; i++) {
+    let b = box();
+    if (![b.w, b.h, b.cx, b.cy].every(Number.isFinite)) return;
+    const k = Math.min(target.w / b.w, target.h / b.h);
+    map.jumpTo({ zoom: Math.min(16, map.getZoom() + Math.log2(k)) });
+    b = box();
+    if (![b.cx, b.cy].every(Number.isFinite)) return;
+    map.panBy([b.cx - (target.x + target.w / 2), b.cy - (target.y + target.h / 2)], { duration: 0 });
+  }
+}
+
+/** Ustawia kamerę i sterowanie zgodnie z trybem: płaska mapa „z góry" albo widok 3D. */
+function applyCamera() {
+  if (!map) return;
+  const on = state.view3d;
+  map.jumpTo({ pitch: on ? state.pitch : 0, bearing: on ? state.bearing : 0 });
+  for (const handler of [map.dragRotate, map.touchPitch]) on ? handler.enable() : handler.disable();
+  if (on) {
+    map.touchZoomRotate.enableRotation();
+    map.keyboard.enableRotation();
+  } else {
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
+  }
+}
+
+function syncCameraInputs() {
+  $('pitch').value = state.pitch;
+  $('bearing').value = state.bearing;
+  $('exaggeration').value = state.exaggeration;
 }
 
 async function loadFonts() {
@@ -395,9 +464,31 @@ function initControls() {
       state[key] = box.checked;
       saveSettings();
       syncDisabled();
+      if (key === 'view3d') {
+        applyCamera();
+        userFramed = false;
+        refresh({ style: true, fit: true });
+        return;
+      }
       refresh({ style: ['basemap', 'labels', 'relief', 'markers'].includes(key) });
     });
   }
+
+  // Kamera 3D: suwaki ustawiają kamerę, a kadr dopasowuje się, dopóki nie został ustawiony ręcznie.
+  syncCameraInputs();
+  for (const key of ['pitch', 'bearing']) {
+    $(key).addEventListener('input', (e) => {
+      state[key] = Number(e.target.value);
+      saveSettings();
+      applyCamera();
+      refresh({ fit: !userFramed });
+    });
+  }
+  $('exaggeration').addEventListener('input', (e) => {
+    state.exaggeration = Number(e.target.value);
+    saveSettings();
+    refresh({ style: true });
+  });
 
   // Cztery pola statystyk: etykieta + wartość.
   $('stats').append(
@@ -486,6 +577,7 @@ function syncDisabled() {
     box.closest('label').classList.toggle('disabled', !state.basemap);
   }
   $('stats').classList.toggle('off', !state.showStats);
+  $('view3d-controls').classList.toggle('off', !state.view3d);
 }
 
 // ---------- eksport ----------
@@ -505,14 +597,14 @@ async function runExport(kind) {
   const buttons = [$('export-png'), $('export-pdf')];
   buttons.forEach((b) => (b.disabled = true));
   status.classList.remove('error');
-  status.textContent = 'Renderuję mapę w pełnej rozdzielczości…';
+  status.textContent = state.view3d ? 'Renderuję mapę 3D w pełnej rozdzielczości – to może potrwać dłużej…' : 'Renderuję mapę w pełnej rozdzielczości…';
   try {
     await loadFonts();
     const current = computeLayout(state, colors(), profile());
     const center = map.getCenter();
     const { canvas, pxW, pxH, mapDpi } = await renderPoster({
       state, colors: colors(), layout: current, style: mapStyle(),
-      view: { center: [center.lng, center.lat], zoom: map.getZoom() },
+      view: { center: [center.lng, center.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
       dpi: state.dpi,
     });
     status.textContent = 'Zapisuję plik…';
@@ -543,11 +635,8 @@ function initMap() {
       center: [19.4, 52.1],
       zoom: 5.2,
       attributionControl: false,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
       fadeDuration: 0,
-      maxPitch: 0,
+      maxPitch: 80,
     });
   } catch (err) {
     console.error(err);
@@ -555,11 +644,18 @@ function initMap() {
     $('export-status').textContent = 'Ta przeglądarka nie obsługuje WebGL, więc mapa się nie wyświetli.';
     return;
   }
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
+  applyCamera();
   // Ręczna zmiana kadru (zdarzenia wywołane przez użytkownika mają originalEvent).
   map.on('moveend', (e) => {
-    if (e.originalEvent) userFramed = true;
+    if (!e.originalEvent) return;
+    userFramed = true;
+    if (state.view3d) {
+      // Obrót i nachylenie ustawione na mapie wracają do suwaków.
+      state.pitch = Math.round(map.getPitch());
+      state.bearing = Math.round(map.getBearing());
+      syncCameraInputs();
+      saveSettings();
+    }
   });
   let warned = false;
   map.on('error', (e) => {
