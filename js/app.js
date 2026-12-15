@@ -155,8 +155,9 @@ function render({ style, fit }) {
   const { W, H } = layout;
 
   // Plakat ma stały rozmiar projektu i jest skalowany do okna – mapa wygląda wtedy tak samo jak w druku.
-  const narrow = stage.clientWidth < 620;
-  const scale = Math.max(0.1, Math.min((stage.clientWidth - (narrow ? 24 : 48)) / W, (stage.clientHeight - (narrow ? 44 : 84)) / H));
+  // Na wąskim ekranie podgląd stoi nad ustawieniami, a przełącznik widoku zajmuje pasek nad plakatem.
+  const stacked = window.matchMedia('(max-width: 860px)').matches;
+  const scale = Math.max(0.1, Math.min((stage.clientWidth - (stacked ? 24 : 48)) / W, (stage.clientHeight - (stacked ? 96 : 84)) / H));
   const resized = poster.style.width !== `${W}px` || poster.style.height !== `${H}px`;
   poster.style.width = `${W}px`;
   poster.style.height = `${H}px`;
@@ -244,6 +245,15 @@ function applyCamera() {
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
   }
+}
+
+function setView3d(on) {
+  state.view3d = on;
+  saveSettings();
+  syncDisabled();
+  applyCamera();
+  userFramed = false;
+  refresh({ style: true, fit: true });
 }
 
 function syncCameraInputs() {
@@ -465,14 +475,24 @@ function initControls() {
       saveSettings();
       syncDisabled();
       if (key === 'view3d') {
-        applyCamera();
-        userFramed = false;
-        refresh({ style: true, fit: true });
+        setView3d(box.checked);
         return;
       }
       refresh({ style: ['basemap', 'labels', 'relief', 'markers'].includes(key) });
     });
   }
+
+  // Przełącznik widoku przy samym plakacie – to samo ustawienie co pole „Widok 3D" w panelu.
+  $('view-switch').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) setView3d(b.dataset.value === '3d');
+  });
+  $('view-switch').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    setView3d(!state.view3d);
+    $('view-switch').querySelector('[aria-checked="true"]').focus();
+  });
 
   // Kamera 3D: suwaki ustawiają kamerę, a kadr dopasowuje się, dopóki nie został ustawiony ręcznie.
   syncCameraInputs();
@@ -578,6 +598,8 @@ function syncDisabled() {
   }
   $('stats').classList.toggle('off', !state.showStats);
   $('view3d-controls').classList.toggle('off', !state.view3d);
+  document.querySelector('input[data-key="view3d"]').checked = state.view3d;
+  setSegmented($('view-switch'), state.view3d ? '3d' : 'flat');
 }
 
 // ---------- eksport ----------

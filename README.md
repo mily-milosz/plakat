@@ -36,6 +36,9 @@ python3 -m http.server 8000
 # potem otwórz http://localhost:8000
 ```
 
+Przy każdej zmianie CSS lub JS trzeba podbić numer wersji (`v=…`) w `index.html` – inaczej
+przeglądarka może przez kilka minut mieszać nowe pliki ze starymi z pamięci podręcznej.
+
 Do publikacji wystarczy wrzucić zawartość repozytorium na dowolny hosting statyczny
 (GitHub Pages, Cloudflare Pages, Netlify itp.).
 

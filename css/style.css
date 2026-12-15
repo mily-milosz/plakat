@@ -290,6 +290,17 @@ section > .btn { margin-top: 8px; }
   background: var(--stage);
 }
 
+.view-switch {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.view-switch button { min-width: 64px; }
+.view-switch button[aria-checked="true"] { background: var(--text); color: var(--bg); box-shadow: none; }
+
 .poster-frame {
   flex: none;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 18px 50px -12px rgb(0 0 0 / 0.38);
@@ -317,7 +328,9 @@ section > .btn { margin-top: 8px; }
 
 @media (max-width: 860px) {
   .app { display: flex; flex-direction: column; height: auto; }
-  .stage { order: -1; position: sticky; top: 0; z-index: 2; flex: none; height: 52vh; height: 52dvh; border-bottom: 1px solid var(--line); }
+  .stage { order: -1; position: sticky; top: 0; z-index: 2; flex: none; flex-direction: column; height: 52vh; height: 52dvh; border-bottom: 1px solid var(--line); }
+  .view-switch { position: static; flex: none; margin-top: 8px; }
+  .poster-frame { margin: auto; }
   .panel { border-right: 0; }
   .brand { padding-top: 18px; }
   .sections { flex: none; overflow: visible; }
